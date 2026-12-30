@@ -445,6 +445,70 @@ Run self-test on BMS with can-id. Returns the following list on success, otherwi
 )
 ```
 
+
+---
+
+#### debug-sample
+
+| Platforms | Firmware |
+|---|---|
+| Express | 8.00+ |
+
+```clj
+(debug-sample can-id index)
+```
+
+Read sample index from the last sampling of the ESC with can-id, started with debug-sample-start or from VESC Tool. The samples can be read once the sampling is done and, in the modes that send them, once the ESC has sent them, which takes a few seconds for 1000 samples on CAN-bus. Returns the following list on success, otherwise timeout:
+
+```clj
+(
+    1.2f32   ; Current 1 (A, or ADC counts for raw samples)
+    -0.6f32  ; Current 2
+    -0.6f32  ; Current 3
+    12.1f32  ; Phase voltage 1 (V, or ADC counts)
+    11.9f32  ; Phase voltage 2
+    12.0f32  ; Phase voltage 3
+    24.0f32  ; Input voltage
+    1.1f32   ; Filtered current
+    30000.0f32 ; Switching frequency (Hz)
+    0        ; Status
+    0        ; Phase
+)
+```
+
+---
+
+#### debug-sample-start
+
+| Platforms | Firmware |
+|---|---|
+| Express | 8.00+ |
+
+```clj
+(debug-sample-start can-id mode len optDecimation optRaw)
+```
+
+Start sampling the current and voltage measurements of the ESC with can-id. Every optDecimation-th measurement is sampled, which is 1 by default. When optRaw is true, the samples are ADC counts. Returns t once the command is sent; the samples are then read with debug-sample. Mode is one of:
+
+| Mode | Samples |
+|---|---|
+| 0 | Stop sampling |
+| 1 | len samples, starting now |
+| 2 | len samples, starting when the motor starts |
+| 3 | 1000 samples, len of them before the motor starts |
+| 4 | 1000 samples, len of them before a fault |
+| 5 | As 3, without sending the samples |
+| 6 | As 4, without sending the samples |
+
+All modes except 5 and 6 send all samples over CAN-bus when the sampling is done, which the Express drops. Modes 5 and 6 leave the CAN-bus free, which makes them the better choice for capturing faults.
+
+Example that samples the 100 measurements before a fault on ESC 10, and the ones after it:
+
+```clj
+(debug-sample-start 10 6 100)
+; ... wait until the fault has happened
+(debug-sample 10 100) ; The sample where the fault happened
+```
 ---
 
 #### get-adc
@@ -1063,6 +1127,20 @@ Detaches a peripherial from the APP ADC
 ```
 
 Sets the override value
+
+---
+
+#### app-adc-override-dec
+
+| Platforms | Firmware |
+|---|---|
+| ESC | 7.01+ |
+
+```clj
+(app-adc-override-dec thr brake)
+```
+
+Override the decoded and mapped ADC values, range 0.0 to 1.0. Set to -1 to disable. This is applied after the raw value override, so if both are used this one will have priority. This can also be combined with redundant throttles to provide a separate brake input.
 
 ---
 
@@ -3431,10 +3509,10 @@ Stop the UART-driver and free the resources it uses.
 | ESC, Express | 6.00+ |
 
 ```clj
-(uart-write array)
+(uart-write array optOffset optLength)
 ```
 
-Write array (see [byte array](#byte-arrays) for details) to the UART. The array-argument can also be a list. Examples:
+Write array (see [byte array](#byte-arrays) for details) to the UART. The array-argument can also be a list. The optional arguments optOffset and optLength can be used to write only part of the array, and are not supported when array is a list. They are only available on Express 7.00+. Examples:
 
 ```clj
 (uart-write "Hello World!") ; Write the string hello world!
@@ -3585,7 +3663,7 @@ Start the I2C driver on the COMM-port on the VESC. If any app is using the I2C p
 (i2c-tx-rx addr arrTx optArrRx)
 ```
 
-Send array (or list) arrTx to the I2C-device with address addr. Optionally receive a response to opArrRx. Example:
+Send array (or list) arrTx to the I2C-device with address addr. Optionally receive a response to opArrRx. Returns 1 on success and 0 if the device does not acknowledge its address or a byte, or if the bus is stuck. Example:
 
 ```clj
 ; Create 14 byte long array
@@ -6040,7 +6118,7 @@ As with bufget big endian is the default byte order and little-endian can be pas
 |---|---|
 | ESC, Express | 7.01+ |
 
-Read data from an array at a bit position. bitpos is which bit to start at and bitlen is how many bits to read. The optional argument optEndian can be set to 'little-endian or 'big-endian with 'big-endian being the default. The optional argument optDbc can be set to 'dbc to count the bit position in the same way as CAN DBC files, which only matters when using 'little-endian (see [here](https://www.typhoon-hil.com/documentation/typhoon-hil-software-manual/References/can_bus_protocol.html) what DBC counting looks like).
+Read data from an array at a bit position. bitpos is which bit to start at and bitlen is how many bits to read. The optional argument optEndian can be set to 'little-endian or 'big-endian with 'big-endian being the default. The optional argument optDbc can be set to 'dbc to count the bit position in the same way as CAN DBC files, which only matters when using 'big-endian (see [here](https://www.typhoon-hil.com/documentation/typhoon-hil-software-manual/References/can_bus_protocol.html) what DBC counting looks like).
 
 Note that bitlen only is used for i and u, f32 is always 32 bits.
 
@@ -6057,7 +6135,7 @@ Examples
 ; Read 20 bits starting at position 5 in signed little-endian
 (bufget-bits-i arr 5 20 'little-endian)
 
-; Read 11 bits starting at position 5 in signed little-endian
+; Read 11 bits starting at position 5, counted as in DBC files, in signed big-endian
 (bufget-bits-i arr 5 11 'big-endian 'dbc)
 (bufget-bits-i arr 5 11 'dbc) ; same as above
 
@@ -6076,7 +6154,7 @@ Examples
 |---|---|
 | ESC, Express | 7.01+ |
 
-Write value to an array at a bit position. bitpos is which bit to start at and bitlen is how many bits to write. The optional argument optEndian can be set to 'little-endian or 'big-endian with 'big-endian being the default. The optional argument optDbc can be set to 'dbc to count the bit position in the same way as CAN DBC files, which only matters when using 'little-endian (see [here](https://www.typhoon-hil.com/documentation/typhoon-hil-software-manual/References/can_bus_protocol.html) what DBC counting looks like).
+Write value to an array at a bit position. bitpos is which bit to start at and bitlen is how many bits to write. The optional argument optEndian can be set to 'little-endian or 'big-endian with 'big-endian being the default. The optional argument optDbc can be set to 'dbc to count the bit position in the same way as CAN DBC files, which only matters when using 'big-endian (see [here](https://www.typhoon-hil.com/documentation/typhoon-hil-software-manual/References/can_bus_protocol.html) what DBC counting looks like).
 
 Note that bitlen only is used for i and u, f32 is always 32 bits.
 
@@ -6093,7 +6171,7 @@ Examples
 ; Write 7825 as 20 bits starting at position 5 in signed little-endian
 (bufset-bits-i arr 5 20 7852 'little-endian)
 
-; Write 511 as 11 bits starting at position 5 in signed little-endian
+; Write 511 as 11 bits starting at position 5, counted as in DBC files, in signed big-endian
 (bufset-bits-i arr 5 11 511 'big-endian 'dbc)
 (bufset-bits-i arr 5 11 511 'dbc) ; same as above
 
@@ -7500,10 +7578,10 @@ Read one line from file. At most maxlen bytes will be read. If maxlen is set too
 | Express | 6.05+ |
 
 ```clj
-(f-write file buf)
+(f-write file buf optOffset optLength)
 ```
 
-Write array buf to file. This will advance the file position by the size of buf. 
+Write array buf to file. This will advance the file position by the number of bytes written. The optional arguments optOffset and optLength (7.00+) can be used to write only part of buf, starting at optOffset and writing optLength bytes. If optLength is left out the rest of buf after optOffset is written.
 
 ---
 
@@ -7636,7 +7714,7 @@ Rename file (same as moving a file). Returns true on success, nil otherwise.
 (f-sync file)
 ```
 
-Write buffered changes to the memory card.
+Write buffered changes to the memory card. Before 7.00 data that was still buffered in the file handle was not written.
 
 ---
 
@@ -8476,6 +8554,40 @@ Configure pin to wake up the CPU from sleep mode. The available pins are 0 to 5 
 ```
 
 Returns a 4k byte array from RTC memory that can be used as a general purpose array. What is special about it is that it is retained in deep sleep mode, which is useful for storing state while the CPU is in deep sleep mode.
+
+---
+
+## Task Watchdog
+
+---
+
+#### task-wdt-enable
+
+| Platforms | Firmware |
+|---|---|
+| Express | 8.00+ |
+
+```clj
+(task-wdt-enable timeout)
+```
+
+Make the task watchdog reset the CPU when the idle task has not run for timeout seconds (minimum 0.1). This recovers the board from hangs, such as an interrupt storm, that would otherwise need a power cycle, which is useful on critical hardware such as a BMS. By default the task watchdog only prints a warning and does not reset.
+
+Note that a busy LispBM thread that never sleeps also keeps the idle task from running, so long computations will reset the CPU while the watchdog is enabled. Use task-wdt-disable around them. The watchdog is also disabled whenever LispBM is stopped or restarted, e.g. on a code upload, so it has to be enabled again by the script.
+
+---
+
+#### task-wdt-disable
+
+| Platforms | Firmware |
+|---|---|
+| Express | 8.00+ |
+
+```clj
+(task-wdt-disable)
+```
+
+Disable resets from the task watchdog again, so that it only prints a warning.
 
 ---
 

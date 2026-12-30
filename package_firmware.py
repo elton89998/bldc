@@ -97,6 +97,7 @@ package_dict["Lightning400_o_Z400"] = [['Lightning400', default_name]]
 package_dict["JetFleetF6_20s"] = [['JetFleetF6_20s', default_name]]
 package_dict["JetFleetF6_24s"] = [['JetFleetF6_24s', default_name]]
 package_dict["JetFleetF6_32s"] = [['JetFleetF6_32s', default_name]]
+package_dict["JetFleetG18_40s"] = [['JetFleetG18_40s', default_name]]
 package_dict["GESC"] = [['gesc', default_name]]
 package_dict["Warrior6"] = [['warrior6', default_name]]
 package_dict["Raiden7"] = [['raiden7', default_name]]
@@ -170,7 +171,11 @@ package_dict["MKSESC_75_200_V2"] = [['mksesc_75_200_v2', default_name],
 package_dict["MKSESC_75_200_V2_OLD"] = [['mksesc_75_200_v2_old', default_name],
                     ['mksesc_75_200_v2_old_no_limits', no_limits_name]]
 package_dict["MKSESC_84_100_HP"] = [['mksesc_84_100_hp', default_name],
-                    ['mksesc_84_100_hp_no_limits', no_limits_name]]                    
+                    ['mksesc_84_100_hp_no_limits', no_limits_name]]
+package_dict["MKSESC_84_100_HP_DUAL"] = [['mksesc_84_100_hp_dual', default_name],
+                    ['mksesc_84_100_hp_dual_no_limits', no_limits_name]]
+package_dict["MKSESC_84_100_LITE_DUAL"] = [['mksesc_84_100_lite_dual', default_name],
+                    ['mksesc_84_100_lite_dual_no_limits', no_limits_name]]
 package_dict["MKSESC_84_200_HP"] = [['mksesc_84_200_hp', default_name],
                     ['mksesc_84_200_hp_no_limits', no_limits_name]] 
 package_dict["MKSESC_100_300_HP"] = [['mksesc_100_300_hp', default_name],
